@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #616b7c;
+    --line: #dde1e8;
+    --staff: #2457c5;
+    --staff-soft: #e7eefc;
+    --visitor: #0f7b63;
+    --visitor-soft: #e2f4ee;
+    --in: #1d8a4e;
+    --danger: #c0352b;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 18px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  input, select, textarea { user-select: text; -webkit-user-select: text; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .top { display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 28px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .company { font-weight: 700; font-size: 20px; }
+  .clock { text-align: right; color: var(--muted); font-size: 15px; }
+  .clock b { display: block; color: var(--text); font-size: 26px; font-variant-numeric: tabular-nums; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 60px; }
+  .screen { display: none; }
+  .screen.active { display: block; animation: fade .18s ease-out; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  h1 { font-size: 40px; margin: 24px 0 6px; text-align: center; }
+  h2 { font-size: 28px; margin: 0; }
+  .sub { color: var(--muted); text-align: center; margin: 0 0 36px; }
+  .bar { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+  .back { border: 1px solid var(--line); background: var(--card); border-radius: 12px;
+    padding: 10px 18px; font-size: 16px; }
+
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 820px; margin: 0 auto; }
+  .choice { border: 0; border-radius: 24px; padding: 48px 24px; text-align: center;
+    box-shadow: 0 2px 10px rgba(20, 30, 60, .08); transition: transform .08s; }
+  .choice:active { transform: scale(.98); }
+  .choice .icon { font-size: 64px; line-height: 1; display: block; margin-bottom: 14px; }
+  .choice strong { display: block; font-size: 30px; }
+  .choice span.hint { color: var(--muted); font-size: 16px; }
+  .choice.staff { background: var(--staff-soft); }
+  .choice.staff strong { color: var(--staff); }
+  .choice.visitor { background: var(--visitor-soft); }
+  .choice.visitor strong { color: var(--visitor); }
+  .footer-link { display: block; margin: 40px auto 0; background: none; border: 0;
+    color: var(--muted); font-size: 15px; text-decoration: underline; }
+
+  .search { width: 100%; font-size: 20px; padding: 14px 18px; border-radius: 14px;
+    border: 1px solid var(--line); background: var(--card); margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  #onsite-staff, #onsite-visitors { overflow-x: auto; }
+  .person { min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; min-height: 76px; }
+  .person:active { background: var(--staff-soft); }
+  .avatar { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--staff-soft); color: var(--staff); font-weight: 700; }
+  .person .who { min-width: 0; }
+  .person .name { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .person .dept { color: var(--muted); font-size: 14px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+    background: #e3f3ea; color: var(--in); margin-left: 4px; vertical-align: middle; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+
+  .pinbox { max-width: 360px; margin: 0 auto; text-align: center; }
+  .dots { display: flex; justify-content: center; gap: 14px; margin: 22px 0 10px; min-height: 22px; }
+  .dots i { width: 18px; height: 18px; border-radius: 50%; background: var(--text); }
+  .msg { min-height: 26px; color: var(--danger); font-weight: 600; margin-bottom: 8px; }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .keypad button { font-size: 30px; padding: 18px 0; border-radius: 16px; border: 1px solid var(--line);
+    background: var(--card); }
+  .keypad button:active { background: var(--staff-soft); }
+  .keypad .ok { background: var(--staff); color: #fff; border-color: var(--staff); font-size: 22px; }
+  .keypad .fn { font-size: 18px; color: var(--muted); }
+
+  .done { text-align: center; padding-top: 50px; }
+  .done .tick { width: 110px; height: 110px; border-radius: 50%; margin: 0 auto 20px; display: grid;
+    place-items: center; font-size: 60px; color: #fff; background: var(--in); }
+  .done .tick.out { background: var(--staff); }
+  .done .tick.visitor { background: var(--visitor); }
+  .done h1 { margin-top: 0; }
+  .done .detail { font-size: 22px; color: var(--muted); margin: 0 0 28px; }
+  .badge { display: inline-block; font-size: 44px; font-weight: 800; letter-spacing: 2px;
+    border: 3px dashed var(--visitor); color: var(--visitor); border-radius: 16px; padding: 10px 28px; margin-bottom: 26px; }
+  .primary { border: 0; border-radius: 14px; padding: 16px 40px; font-size: 20px; font-weight: 600;
+    background: var(--staff); color: #fff; }
+  .primary.green { background: var(--visitor); }
+  .primary:disabled { opacity: .5; }
+
+  form.card, .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .fields .wide { grid-column: 1 / -1; }
+  label span { display: block; font-size: 15px; color: var(--muted); margin-bottom: 6px; }
+  label span em { color: var(--danger); font-style: normal; }
+  .fields input, .fields select { width: 100%; font-size: 19px; padding: 13px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: #fff; }
+  .consent { display: flex; gap: 12px; align-items: flex-start; margin: 22px 0; color: var(--muted); font-size: 16px; }
+  .consent input { width: 26px; height: 26px; flex: none; }
+
+  .list { display: grid; gap: 12px; }
+  .list .person { width: 100%; }
+
+  .onsite-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .stats { display: flex; gap: 14px; margin: 20px 0; flex-wrap: wrap; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 22px; min-width: 150px; }
+  .stat b { display: block; font-size: 34px; }
+  .stat span { color: var(--muted); font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: var(--radius); overflow: hidden;
+    border: 1px solid var(--line); margin-bottom: 28px; font-size: 16px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  th { background: #f8f9fb; color: var(--muted); font-weight: 600; font-size: 14px; }
+  tr:last-child td { border-bottom: 0; }
+  h3 { margin: 10px 0 10px; }
+  .actions { display: flex; gap: 10px; }
+
+  #busy { position: fixed; inset: 0; background: rgba(244, 245, 247, .6); display: none; place-items: center; z-index: 10; }
+  #busy.on { display: grid; }
+  .spinner { width: 54px; height: 54px; border: 5px solid var(--line); border-top-color: var(--staff);
+    border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 700px) {
+    main { padding: 18px 16px 40px; }
+    .top { padding: 12px 16px; }
+    h1 { font-size: 30px; }
+    .choices, .fields { grid-template-columns: 1fr; }
+    .choice { padding: 30px 16px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .person { padding: 10px; gap: 8px; }
+    .avatar { width: 38px; height: 38px; font-size: 15px; }
+  }
+  @media print {
+    .top, .bar .back, .actions, .footer-link { display: none !important; }
+    body { background: #fff; }
+    .screen { display: none !important; }
+    #s-onsite { display: block !important; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="company" id="company">&nbsp;</div>
+  <div class="clock"><b id="clock-time">--:--</b><span id="clock-date"></span></div>
+</header>
+
+<main>
+  <!-- Home -->
+  <section class="screen active" id="s-home">
+    <h1>Welcome</h1>
+    <p class="sub">Please sign in or out</p>
+    <div class="choices">
+      <button class="choice staff" data-go="staff">
+        <span class="icon">👤</span><strong>Staff</strong><span class="hint">Sign in or out</span>
+      </button>
+      <button class="choice visitor" data-go="visitor">
+        <span class="icon">🪪</span><strong>Visitor</strong><span class="hint">Sign in or out</span>
+      </button>
+    </div>
+    <button class="footer-link" data-go="admin">On site now (fire list)</button>
+  </section>
+
+  <!-- Staff: pick your name -->
+  <section class="screen" id="s-staff">
+    <div class="bar"><button class="back" data-go="home">‹ Back</button><h2>Tap your name</h2></div>
+    <input class="search" id="staff-search" type="search" placeholder="Search name or staff ID" autocomplete="off">
+    <div class="grid" id="staff-grid"></div>
+  </section>
+
+  <!-- PIN pad (staff and admin) -->
+  <section class="screen" id="s-pin">
+    <div class="bar"><button class="back" id="pin-back">‹ Back</button></div>
+    <div class="pinbox">
+      <h2 id="pin-title"></h2>
+      <div class="sub" id="pin-sub" style="margin:4px 0 0">Enter your PIN</div>
+      <div class="dots" id="pin-dots"></div>
+      <div class="msg" id="pin-msg"></div>
+      <div class="keypad" id="keypad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button class="fn" data-k="del">Delete</button><button data-k="0">0</button><button class="ok" data-k="ok">OK</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Confirmation -->
+  <section class="screen" id="s-done">
+    <div class="done">
+      <div class="tick" id="done-tick">✓</div>
+      <h1 id="done-title"></h1>
+      <p class="detail" id="done-detail"></p>
+      <div id="done-badge"></div>
+      <button class="primary" data-go="home">Done</button>
+    </div>
+  </section>
+
+  <!-- Visitor: in or out -->
+  <section class="screen" id="s-visitor">
+    <div class="bar"><button class="back" data-go="home">‹ Back</button><h2>Visitors</h2></div>
+    <div class="choices">
+      <button class="choice visitor" data-go="vform">
+        <span class="icon">➜</span><strong>Sign in</strong><span class="hint">I've just arrived</span>
+      </button>
+      <button class="choice staff" data-go="vout">
+        <span class="icon">↩</span><strong>Sign out</strong><span class="hint">I'm leaving</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Visitor sign-in form -->
+  <section class="screen" id="s-vform">
+    <div class="bar"><button class="back" data-go="visitor">‹ Back</button><h2>Visitor sign in</h2></div>
+    <form class="card" id="vform" autocomplete="off">
+      <div class="fields">
+        <label><span>Your full name <em>*</em></span><input name="name" required maxlength="100"></label>
+        <label><span>Company</span><input name="company" maxlength="100"></label>
+        <label><span>Who are you visiting? <em>*</em></span>
+          <input name="visiting" required list="staff-names" maxlength="100"></label>
+        <label><span>Reason for visit</span>
+          <select name="reason">
+            <option value="">Choose…</option>
+            <option>Meeting</option><option>Interview</option><option>Delivery</option>
+            <option>Contractor / maintenance</option><option>Other</option>
+          </select></label>
+        <label><span>Phone number</span><input name="phone" type="tel" maxlength="30"></label>
+        <label><span>Car registration</span><input name="car" maxlength="15"></label>
+      </div>
+      <datalist id="staff-names"></datalist>
+      <label class="consent"><input type="checkbox" name="consent" required>
+        I agree that my details are recorded for site safety and security, and that I will sign out when I leave.</label>
+      <div class="msg" id="vform-msg"></div>
+      <button class="primary green" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <!-- Visitor sign-out -->
+  <section class="screen" id="s-vout">
+    <div class="bar"><button class="back" data-go="visitor">‹ Back</button><h2>Tap your name to sign out</h2></div>
+    <div class="list" id="vout-list"></div>
+  </section>
+
+  <!-- On site now -->
+  <section class="screen" id="s-onsite">
+    <div class="onsite-head">
+      <div class="bar" style="margin:0"><button class="back" data-go="home">‹ Back</button><h2>On site now</h2></div>
+      <div class="actions">
+        <button class="back" id="onsite-refresh">↻ Refresh</button>
+        <button class="back" onclick="window.print()">Print</button>
+      </div>
+    </div>
+    <p class="sub" style="text-align:left;margin:8px 0 0" id="onsite-time"></p>
+    <div class="stats">
+      <div class="stat"><b id="n-total">0</b><span>Total on site</span></div>
+      <div class="stat"><b id="n-staff">0</b><span>Staff</span></div>
+      <div class="stat"><b id="n-visitors">0</b><span>Visitors</span></div>
+    </div>
+    <h3>Staff</h3>
+    <div id="onsite-staff"></div>
+    <h3>Visitors</h3>
+    <div id="onsite-visitors"></div>
+  </section>
+</main>
+
+<div id="busy"><div class="spinner"></div></div>
+
+<script>
+(function () {
+  var state = { data: null, person: null, pin: '', pinMode: 'staff', adminPin: '', current: 'home' };
+  var IDLE_MS = 45000, IDLE_ONSITE_MS = 300000, DONE_MS = 6000;
+  var idleTimer = null, doneTimer = null, onsiteTimer = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function cleanError(e) {
+    var m = (e && e.message) ? e.message : String(e || 'Something went wrong.');
+    return m.replace(/^(Exception|Error|ScriptError):\s*/i, '');
+  }
+
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    $('busy').classList.add('on');
+    return new Promise(function (resolve, reject) {
+      var runner = google.script.run
+        .withSuccessHandler(function (r) { $('busy').classList.remove('on'); resolve(r); })
+        .withFailureHandler(function (e) { $('busy').classList.remove('on'); reject(e); });
+      try { runner[fn].apply(runner, args); }
+      catch (e) { $('busy').classList.remove('on'); reject(e); }
+    });
+  }
+
+  // ---- navigation -------------------------------------------------------
+  function show(name) {
+    clearTimeout(doneTimer);
+    clearInterval(onsiteTimer);
+    document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active'); });
+    $('s-' + name).classList.add('active');
+    state.current = name;
+    window.scrollTo(0, 0);
+    resetIdle();
+  }
+
+  function go(name) {
+    if (name === 'staff') return openStaff();
+    if (name === 'admin') return openPin('admin');
+    if (name === 'vform') return openVisitorForm();
+    if (name === 'vout') return openVisitorOut();
+    if (name === 'home') { state.adminPin = ''; loadData(); }
+    show(name);
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-go]');
+    if (t) go(t.getAttribute('data-go'));
+  });
+
+  function resetIdle() {
+    clearTimeout(idleTimer);
+    if (state.current === 'home') return;
+    idleTimer = setTimeout(function () { go('home'); },
+      state.current === 'onsite' ? IDLE_ONSITE_MS : IDLE_MS);
+  }
+  ['pointerdown', 'keydown', 'input'].forEach(function (ev) {
+    document.addEventListener(ev, resetIdle, true);
+  });
+
+  // ---- clock ------------------------------------------------------------
+  function tick() {
+    var now = new Date();
+    $('clock-time').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    $('clock-date').textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  tick();
+  setInterval(tick, 10000);
+
+  // ---- data -------------------------------------------------------------
+  function loadData() {
+    return call('getInitData').then(function (d) {
+      state.data = d;
+      $('company').textContent = d.company || '';
+      document.title = (d.company ? d.company + ' – ' : '') + 'Sign In';
+      $('staff-names').innerHTML = d.staff.map(function (p) {
+        return '<option value="' + esc(p.name) + '">';
+      }).join('');
+      renderStaff();
+      return d;
+    }).catch(function (e) {
+      $('company').textContent = cleanError(e);
+    });
+  }
+
+  function initials(name) {
+    var parts = String(name).trim().split(/\s+/);
+    return ((parts[0] || '')[0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '');
+  }
+
+  // ---- staff ------------------------------------------------------------
+  function openStaff() {
+    $('staff-search').value = '';
+    renderStaff();
+    show('staff');
+    loadData();
+    if (window.matchMedia && matchMedia('(pointer: fine)').matches) $('staff-search').focus();
+  }
+
+  function renderStaff() {
+    if (!state.data) return;
+    var q = $('staff-search').value.trim().toLowerCase();
+    var list = state.data.staff.filter(function (p) {
+      return !q || p.name.toLowerCase().indexOf(q) !== -1 || p.id.toLowerCase() === q;
+    });
+    $('staff-grid').innerHTML = list.length ? list.map(function (p) {
+      return '<button class="person" data-id="' + esc(p.id) + '">' +
+        '<span class="avatar">' + esc(initials(p.name).toUpperCase()) + '</span>' +
+        '<span class="who"><span class="name">' + esc(p.name) + '</span>' +
+        '<span class="dept">' + esc(p.dept) + '</span>' +
+        (p.in ? '<span class="pill">IN</span>' : '') + '</span></button>';
+    }).join('') : '<div class="empty">No one matches “' + esc(q) + '”</div>';
+  }
+
+  $('staff-search').addEventListener('input', renderStaff);
+  $('staff-search').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || !state.data) return;
+    var q = this.value.trim().toLowerCase();
+    var exact = state.data.staff.filter(function (p) { return p.id.toLowerCase() === q; })[0];
+    var buttons = $('staff-grid').querySelectorAll('.person');
+    if (exact) pickStaff(exact.id);
+    else if (buttons.length === 1) pickStaff(buttons[0].getAttribute('data-id'));
+  });
+
+  $('staff-grid').addEventListener('click', function (e) {
+    var b = e.target.closest('.person');
+    if (b) pickStaff(b.getAttribute('data-id'));
+  });
+
+  function pickStaff(id) {
+    var p = state.data.staff.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    state.person = p;
+    if (state.data.requirePin) openPin('staff');
+    else submitStaff('');
+  }
+
+  function submitStaff(pin) {
+    call('staffSignInOut', state.person.id, pin).then(function (r) {
+      var first = String(r.name).split(/\s+/)[0];
+      if (r.action === 'in') {
+        var hour = new Date().getHours();
+        var greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+        done('in', greet + ', ' + first,
+          r.already ? 'You are already signed in (since ' + r.time + ')' : 'Signed in at ' + r.time);
+      } else {
+        done('out', 'Goodbye, ' + first,
+          'Signed out at ' + r.time + ' · ' + Number(r.hours).toFixed(1) + ' hours today');
+      }
+    }).catch(function (e) {
+      if (state.current === 'pin') { pinError(cleanError(e)); }
+      else { done('error', 'Sorry', cleanError(e)); }
+    });
+  }
+
+  // ---- PIN pad ----------------------------------------------------------
+  function openPin(mode) {
+    state.pinMode = mode;
+    state.pin = '';
+    $('pin-title').textContent = mode === 'admin' ? 'On site now' : state.person.name;
+    $('pin-sub').textContent = mode === 'admin' ? 'Enter the admin PIN' : 'Enter your PIN';
+    $('pin-msg').textContent = '';
+    drawDots();
+    show('pin');
+  }
+
+  function drawDots() {
+    $('pin-dots').innerHTML = new Array(state.pin.length + 1).join('<i></i>');
+  }
+
+  function pinError(msg) {
+    state.pin = '';
+    drawDots();
+    $('pin-msg').textContent = msg;
+  }
+
+  function pinKey(k) {
+    $('pin-msg').textContent = '';
+    if (k === 'del') state.pin = state.pin.slice(0, -1);
+    else if (k === 'ok') return submitPin();
+    else if (state.pin.length < 12) state.pin += k;
+    drawDots();
+  }
+
+  function submitPin() {
+    if (!state.pin) return pinError('Please enter your PIN');
+    if (state.pinMode === 'admin') {
+      var pin = state.pin;
+      loadOnSite(pin).then(function () { state.adminPin = pin; show('onsite'); startOnsiteRefresh(); })
+        .catch(function (e) { pinError(cleanError(e)); });
+    } else {
+      submitStaff(state.pin);
+    }
+  }
+
+  $('keypad').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (b) pinKey(b.getAttribute('data-k'));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (state.current !== 'pin') return;
+    if (/^\d$/.test(e.key)) pinKey(e.key);
+    else if (e.key === 'Backspace') pinKey('del');
+    else if (e.key === 'Enter') pinKey('ok');
+  });
+  $('pin-back').addEventListener('click', function () {
+    go(state.pinMode === 'admin' ? 'home' : 'staff');
+  });
+
+  // ---- confirmation -----------------------------------------------------
+  function done(kind, title, detail, badge) {
+    var tickEl = $('done-tick');
+    tickEl.className = 'tick' + (kind === 'out' ? ' out' : kind === 'visitor' ? ' visitor' : '');
+    tickEl.style.background = kind === 'error' ? 'var(--danger)' : '';
+    tickEl.textContent = kind === 'error' ? '!' : kind === 'out' ? '👋' : '✓';
+    $('done-title').textContent = title;
+    $('done-detail').textContent = detail;
+    $('done-badge').innerHTML = badge
+      ? '<div class="sub" style="margin:0 0 8px">Your visitor badge number</div><div class="badge">' + esc(badge) + '</div>'
+      : '';
+    show('done');
+    doneTimer = setTimeout(function () { go('home'); }, badge ? DONE_MS * 2 : DONE_MS);
+  }
+
+  // ---- visitors ---------------------------------------------------------
+  function openVisitorForm() {
+    $('vform').reset();
+    $('vform-msg').textContent = '';
+    show('vform');
+  }
+
+  $('vform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = this;
+    var data = {};
+    ['name', 'company', 'visiting', 'reason', 'phone', 'car'].forEach(function (k) { data[k] = f.elements[k].value; });
+    var btn = f.querySelector('button[type=submit]');
+    btn.disabled = true;
+    call('visitorSignIn', data).then(function (r) {
+      btn.disabled = false;
+      done('visitor', 'Welcome, ' + String(r.name).split(/\s+/)[0],
+        'Signed in at ' + r.time + '. Please let reception know you have arrived to see ' + data.visiting.trim() + '.', r.badge);
+    }).catch(function (err) {
+      btn.disabled = false;
+      $('vform-msg').textContent = cleanError(err);
+    });
+  });
+
+  function openVisitorOut() {
+    $('vout-list').innerHTML = '';
+    show('vout');
+    call('getVisitorsOnSite').then(function (list) {
+      $('vout-list').innerHTML = list.length ? list.map(function (v) {
+        return '<button class="person" data-badge="' + esc(v.badge) + '">' +
+          '<span class="avatar" style="background:var(--visitor-soft);color:var(--visitor)">' +
+          esc(initials(v.name).toUpperCase()) + '</span><span class="who"><span class="name">' + esc(v.name) +
+          '</span><span class="dept">' + esc(v.company || 'Visitor') + ' · since ' + esc(v.since) + ' · ' + esc(v.badge) +
+          '</span></span></button>';
+      }).join('') : '<div class="empty">No visitors are signed in right now.</div>';
+    }).catch(function (e) {
+      $('vout-list').innerHTML = '<div class="empty">' + esc(cleanError(e)) + '</div>';
+    });
+  }
+
+  $('vout-list').addEventListener('click', function (e) {
+    var b = e.target.closest('.person');
+    if (!b) return;
+    call('visitorSignOut', b.getAttribute('data-badge')).then(function (r) {
+      done('out', 'Goodbye, ' + String(r.name).split(/\s+/)[0], 'Signed out at ' + r.time + '. Thanks for visiting!');
+    }).catch(function (err) { done('error', 'Sorry', cleanError(err)); });
+  });
+
+  // ---- on site now ------------------------------------------------------
+  function table(headers, rows, emptyText) {
+    if (!rows.length) return '<div class="card empty" style="margin-bottom:28px">' + esc(emptyText) + '</div>';
+    return '<table><thead><tr>' + headers.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows.map(function (r) {
+        return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  function loadOnSite(pin) {
+    return call('getOnSite', pin).then(function (d) {
+      $('onsite-time').textContent = 'As of ' + d.generated;
+      $('n-staff').textContent = d.staff.length;
+      $('n-visitors').textContent = d.visitors.length;
+      $('n-total').textContent = d.staff.length + d.visitors.length;
+      $('onsite-staff').innerHTML = table(['Name', 'Department', 'Signed in'],
+        d.staff.map(function (s) { return [s.name, s.dept, s.since]; }), 'No staff signed in.');
+      $('onsite-visitors').innerHTML = table(['Badge', 'Name', 'Company', 'Visiting', 'Phone', 'Signed in'],
+        d.visitors.map(function (v) { return [v.badge, v.name, v.company, v.visiting, v.phone, v.since]; }),
+        'No visitors signed in.');
+    });
+  }
+
+  function startOnsiteRefresh() {
+    clearInterval(onsiteTimer);
+    onsiteTimer = setInterval(function () {
+      if (state.current === 'onsite' && state.adminPin) loadOnSite(state.adminPin).catch(function () {});
+    }, 60000);
+  }
+
+  $('onsite-refresh').addEventListener('click', function () {
+    if (state.adminPin) loadOnSite(state.adminPin).catch(function (e) { alert(cleanError(e)); });
+  });
+
+  loadData();
+})();
+</script>
+</body>
+</html>
